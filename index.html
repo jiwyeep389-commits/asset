@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="AssetFlow" />
+  <meta name="theme-color" content="#4F46E5" />
+  <title>AssetFlow — ระบบจัดการทรัพย์สิน</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .safe-pb {
+      padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    @media print {
+      @page { size: 50mm 30mm; margin: 0; }
+      body * { visibility: hidden !important; }
+      #qr-print-area, #qr-print-area * { visibility: visible !important; }
+      #qr-print-area {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 50mm !important;
+        height: 30mm !important;
+        margin: 0 !important;
+        padding: 2mm !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate leading-tight">ระบบจัดการทรัพย์สิน</h1>
+          <p class="text-[11px] text-slate-500 leading-tight hidden sm:block">AssetFlow · สาขา LCB 1–5</p>
+        </div>
+      </div>
+
+      <!-- Desktop Top 3-Tab Navigation -->
+      <nav class="hidden sm:flex items-center gap-1 bg-slate-100 p-1 rounded-xl" aria-label="เมนูหลัก">
+        <button type="button" data-tab="add" class="nav-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">
+          บันทึกทรัพย์สิน
+        </button>
+        <button type="button" data-tab="list" class="nav-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap flex items-center gap-1.5">
+          <span>รายการทรัพย์สิน</span>
+          <span id="badge-list-desktop" class="px-1.5 py-0.5 text-[11px] rounded-full bg-indigo-100 text-indigo-700 font-semibold leading-none">0</span>
+        </button>
+        <button type="button" data-tab="repair" class="nav-tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap flex items-center gap-1.5">
+          <span>แจ้งซ่อม</span>
+          <span id="badge-repair-desktop" class="px-1.5 py-0.5 text-[11px] rounded-full bg-amber-100 text-amber-800 font-semibold leading-none">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== TOAST ==================== -->
+  <div id="toast-container" class="fixed bottom-20 sm:bottom-5 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 sm:py-6 safe-pb sm:pb-8">
+
+    <!-- TAB 1: บันทึกทรัพย์สิน -->
+    <section id="tab-add" class="tab-panel">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 max-w-3xl mx-auto">
+        <div class="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+          <div>
+            <h2 id="form-heading" class="text-lg font-bold text-slate-900">เพิ่มทรัพย์สินใหม่</h2>
+            <p class="text-xs text-slate-500 mt-0.5">กรอกข้อมูลกระชับ รหัสบาร์โค้ดรันอัตโนมัติตามสาขาและประเภท</p>
+          </div>
+          <span id="editing-badge" class="hidden px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">โหมดแก้ไข</span>
+        </div>
+
+        <form id="asset-form" class="space-y-4" novalidate>
+          <!-- Row 1: Type & Barcode -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="asset-type" class="block text-sm font-medium text-slate-700 mb-1.5">ชื่อทรัพย์สิน / ประเภท <span class="text-rose-500">*</span></label>
+              <select id="asset-type" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition">
+                <option value="Computer">Computer (คอมพิวเตอร์พร้อมจอชุดเดียวกัน)</option>
+                <option value="Notebook">Notebook (โน้ตบุ๊ก)</option>
+                <option value="Monitor">Monitor (จอมอนิเตอร์)</option>
+                <option value="Router">Router (เร้าเตอร์)</option>
+                <option value="Dot Matrix Printer (LQ-310)">Dot Matrix Printer (LQ-310) (เครื่องพิมพ์หัวเข็ม)</option>
+                <option value="Laser Printer">Laser Printer (เครื่องพิมพ์เลเซอร์)</option>
+                <option value="Inkjet Printer">Inkjet Printer (เครื่องพิมพ์อิงค์เจ็ท)</option>
+                <option value="QR Printer">QR Printer (เครื่องพิมพ์สติ๊กเกอร์ QR/บาร์โค้ด)</option>
+              </select>
+              <p id="pc-set-hint" class="mt-1.5 text-xs text-indigo-600 bg-indigo-50 border border-indigo-100 rounded-lg px-2.5 py-1.5">
+                คอมพิวเตอร์พร้อมจอชุดเดียวกัน
+              </p>
+            </div>
+
+            <div>
+              <label for="asset-barcode" class="block text-sm font-medium text-slate-700 mb-1.5">รหัสบาร์โค้ด / QR <span class="text-rose-500">*</span></label>
+              <div class="flex gap-2">
+                <input id="asset-barcode" type="text" required placeholder="GFLCB1-2027-PC001"
+                  class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition" />
+                <button type="button" id="btn-open-scanner"
+                  class="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:bg-indigo-200 text-indigo-700 text-sm font-semibold border border-indigo-100 transition shrink-0 flex items-center gap-1.5">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10" />
+                  </svg>
+                  <span>สแกน</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 2: Branch & Status -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="asset-branch" class="block text-sm font-medium text-slate-700 mb-1.5">สถานที่ / สาขา <span class="text-rose-500">*</span></label>
+              <select id="asset-branch" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition">
+                <option value="LCB 1">LCB 1</option>
+                <option value="LCB 2">LCB 2</option>
+                <option value="LCB 3">LCB 3</option>
+                <option value="LCB 4">LCB 4</option>
+                <option value="LCB 5">LCB 5</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="asset-status" class="block text-sm font-medium text-slate-700 mb-1.5">สถานะ <span class="text-rose-500">*</span></label>
+              <select id="asset-status" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition">
+                <option value="พร้อมใช้งาน">พร้อมใช้งาน</option>
+                <option value="กำลังซ่อม">กำลังซ่อม</option>
+                <option value="จำหน่ายออก">จำหน่ายออก</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 3: Owner & Date -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="asset-owner" class="block text-sm font-medium text-slate-700 mb-1.5">ผู้รับผิดชอบ <span class="text-rose-500">*</span></label>
+              <input id="asset-owner" type="text" required placeholder="เช่น คุณสมชาย ใจดี"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition" />
+            </div>
+
+            <div>
+              <label for="asset-date" class="block text-sm font-medium text-slate-700 mb-1.5">วันที่รับเข้า <span class="text-rose-500">*</span></label>
+              <input id="asset-date" type="date" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition" />
+            </div>
+          </div>
+
+          <!-- Row 4: Image Upload -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-2">รูปภาพทรัพย์สิน (ถ่ายรูปหรืออัปโหลด)</label>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+              <div class="w-28 h-28 rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
+                <img id="asset-image-preview" src="https://placehold.co/240x240/eef2ff/4f46e5?text=Asset" alt="ตัวอย่างรูปภาพทรัพย์สิน" class="w-full h-full object-cover" />
+              </div>
+              <div class="flex-1 space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for="asset-image-input" class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-semibold border border-indigo-100 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span>เลือกรูป / ถ่ายรูป</span>
+                  </label>
+                  <input id="asset-image-input" type="file" accept="image/*" capture="environment" class="hidden" />
+                  <button type="button" id="btn-clear-image" class="hidden px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+                    ลบรูป
+                  </button>
+                </div>
+                <p id="asset-image-status" class="text-xs text-slate-500">รองรับ JPG/PNG ย่อขนาดอัตโนมัติสูงสุด 800px เพื่อประหยัดพื้นที่</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 5: Note -->
+          <div>
+            <label for="asset-note" class="block text-sm font-medium text-slate-700 mb-1.5">หมายเหตุ (ไม่บังคับ)</label>
+            <textarea id="asset-note" rows="2" placeholder="เช่น Core i5, RAM 16GB, จอ Dell 24 นิ้ว (ใช้รหัสเดียวกับเครื่อง)"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition resize-none"></textarea>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-3 border-t border-slate-100">
+            <button type="button" id="btn-reset-form"
+              class="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
+              ล้างฟอร์ม
+            </button>
+            <button type="submit" id="btn-save-asset"
+              class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold shadow-sm transition">
+              บันทึกทรัพย์สิน
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 2: รายการทรัพย์สิน -->
+    <section id="tab-list" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">รายการทรัพย์สินทั้งหมด</h2>
+            <p id="list-summary-text" class="text-xs text-slate-500">แสดง 0 รายการ</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-export-csv"
+              class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+              Export CSV
+            </button>
+            <button type="button" id="btn-export-json"
+              class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+              Export JSON
+            </button>
+            <label for="input-import-json"
+              class="cursor-pointer px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+              Import JSON
+            </label>
+            <input id="input-import-json" type="file" accept="application/json,.json" class="hidden" />
+            <button type="button" id="btn-go-add"
+              class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+              + เพิ่มรายการ
+            </button>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100">
+          <input id="filter-search" type="search" placeholder="ค้นหารหัส, ผู้รับผิดชอบ, หมายเหตุ..."
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition" />
+          <select id="filter-branch"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition">
+            <option value="">ทุกสาขา (LCB 1–5)</option>
+            <option value="LCB 1">LCB 1</option>
+            <option value="LCB 2">LCB 2</option>
+            <option value="LCB 3">LCB 3</option>
+            <option value="LCB 4">LCB 4</option>
+            <option value="LCB 5">LCB 5</option>
+          </select>
+          <select id="filter-type"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition">
+            <option value="">ทุกประเภททรัพย์สิน</option>
+            <option value="Computer">Computer</option>
+            <option value="Notebook">Notebook</option>
+            <option value="Monitor">Monitor</option>
+            <option value="Router">Router</option>
+            <option value="Dot Matrix Printer (LQ-310)">Dot Matrix Printer (LQ-310)</option>
+            <option value="Laser Printer">Laser Printer</option>
+            <option value="Inkjet Printer">Inkjet Printer</option>
+            <option value="QR Printer">QR Printer</option>
+          </select>
+          <select id="filter-status"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition">
+            <option value="">ทุกสถานะ</option>
+            <option value="พร้อมใช้งาน">พร้อมใช้งาน</option>
+            <option value="กำลังซ่อม">กำลังซ่อม</option>
+            <option value="จำหน่ายออก">จำหน่ายออก</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Asset Cards Container (Mobile & Tablet) -->
+      <div id="asset-cards-container" class="grid grid-cols-1 gap-3 md:hidden"></div>
+
+      <!-- Asset Table Container (Desktop) -->
+      <div class="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <th class="py-3 px-4">ทรัพย์สิน / รหัส</th>
+                <th class="py-3 px-4">สาขา</th>
+                <th class="py-3 px-4">ผู้รับผิดชอบ</th>
+                <th class="py-3 px-4">สถานะ</th>
+                <th class="py-3 px-4 text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="asset-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="asset-empty-state" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+        <p class="text-sm font-medium text-slate-600">ไม่พบรายการทรัพย์สินตามเงื่อนไขที่ค้นหา</p>
+      </div>
+    </section>
+
+    <!-- TAB 3: แจ้งซ่อม -->
+    <section id="tab-repair" class="tab-panel hidden space-y-5">
+      <!-- Repair Form -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-1">แจ้งซ่อมทรัพย์สิน</h2>
+        <p class="text-xs text-slate-500 mb-4 pb-3 border-b border-slate-100">เลือกรายการทรัพย์สินและระบุอาการเสียเพื่อเปิดใบแจ้งซ่อม</p>
+
+        <form id="repair-form" class="space-y-4" novalidate>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="repair-asset-id" class="block text-sm font-medium text-slate-700 mb-1.5">เลือกทรัพย์สิน (หรือสแกนสติ๊กเกอร์) <span class="text-rose-500">*</span></label>
+              <div class="flex gap-2">
+                <select id="repair-asset-id" required
+                  class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition">
+                </select>
+                <button type="button" id="btn-scan-repair"
+                  class="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-800 text-sm font-semibold border border-amber-200 transition shrink-0 flex items-center gap-1.5">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10" />
+                  </svg>
+                  <span>สแกน</span>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="repair-reporter" class="block text-sm font-medium text-slate-700 mb-1.5">ผู้แจ้งซ่อม <span class="text-rose-500">*</span></label>
+              <input id="repair-reporter" type="text" required placeholder="ชื่อผู้แจ้งซ่อม"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition" />
+            </div>
+          </div>
+
+          <div>
+            <label for="repair-issue" class="block text-sm font-medium text-slate-700 mb-1.5">รายละเอียดอาการเสีย <span class="text-rose-500">*</span></label>
+            <textarea id="repair-issue" rows="2" required placeholder="เช่น เปิดไม่ติด, กระดาษติดบ่อย, อินเทอร์เน็ตหลุด"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition resize-none"></textarea>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold shadow-sm transition">
+              ส่งแจ้งซ่อม
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Repair List -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="text-base font-bold text-slate-900">รายการแจ้งซ่อม</h3>
+          <span id="repair-summary-text" class="text-xs text-slate-500">0 รายการ</span>
+        </div>
+        <div id="repair-list-container" class="space-y-3"></div>
+        <div id="repair-empty-state" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+          <p class="text-sm text-slate-500">ยังไม่มีรายการแจ้งซ่อม</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MOBILE BOTTOM NAV ==================== -->
+  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 flex items-center justify-around h-16 px-2" aria-label="เมนูมือถือ">
+    <button type="button" data-tab="add" class="nav-tab-btn flex-1 py-1.5 rounded-xl text-xs font-medium flex flex-col items-center justify-center gap-0.5 transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+      </svg>
+      <span>บันทึก</span>
+    </button>
+    <button type="button" data-tab="list" class="nav-tab-btn flex-1 py-1.5 rounded-xl text-xs font-medium flex flex-col items-center justify-center gap-0.5 transition relative">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+      <span>รายการ</span>
+      <span id="badge-list-mobile" class="absolute top-0.5 right-4 min-w-[18px] h-[18px] px-1 text-[10px] rounded-full bg-indigo-600 text-white font-semibold flex items-center justify-center leading-none">0</span>
+    </button>
+    <button type="button" data-tab="repair" class="nav-tab-btn flex-1 py-1.5 rounded-xl text-xs font-medium flex flex-col items-center justify-center gap-0.5 transition relative">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z" />
+      </svg>
+      <span>แจ้งซ่อม</span>
+      <span id="badge-repair-mobile" class="absolute top-0.5 right-4 min-w-[18px] h-[18px] px-1 text-[10px] rounded-full bg-amber-500 text-white font-semibold flex items-center justify-center leading-none">0</span>
+    </button>
+  </nav>
+
+  <!-- ==================== BARCODE SCANNER MODAL ==================== -->
+  <div id="scanner-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">สแกนบาร์โค้ด / QR</h3>
+        <button type="button" id="btn-close-scanner" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="ปิดหน้าต่างสแกน">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="relative rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center">
+          <video id="scanner-video" class="w-full h-full object-cover" autoplay playsinline muted></video>
+          <div class="absolute inset-6 border-2 border-indigo-400/80 rounded-xl pointer-events-none"></div>
+          <p id="scanner-camera-msg" class="absolute inset-x-3 bottom-3 text-center text-xs text-white bg-slate-900/75 rounded-lg px-2.5 py-1.5">
+            กำลังเปิดกล้อง...
+          </p>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="scanner-manual-input" type="text" placeholder="พิมพ์รหัสบาร์โค้ดด้วยตนเอง"
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600" />
+          <button type="button" id="btn-apply-manual-code"
+            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition shrink-0">
+            ใช้รหัสนี้
+          </button>
+        </div>
+
+        <button type="button" id="btn-simulate-scan"
+          class="w-full px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">
+          จำลองการสแกน (สุ่มรหัสถัดไป)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== QR STICKER PRINT MODAL (50x30mm) ==================== -->
+  <div id="qr-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">พิมพ์สติ๊กเกอร์ QR (50×30 มม.)</h3>
+          <p class="text-[11px] text-slate-500">รองรับเครื่องพิมพ์สติ๊กเกอร์ความร้อน</p>
+        </div>
+        <button type="button" id="btn-close-qr" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="ปิดหน้าต่างพิมพ์ QR">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 flex flex-col items-center gap-4">
+        <div id="qr-print-area" class="w-[260px] h-[156px] border-2 border-dashed border-slate-300 rounded-xl bg-white p-3 flex items-center gap-3">
+          <img id="qr-modal-img" src="" alt="QR Code" class="w-24 h-24 shrink-0 border border-slate-100 rounded-md bg-white" />
+          <div class="min-w-0 flex-1 space-y-1 text-left">
+            <p class="text-[10px] font-bold text-indigo-700 tracking-wide uppercase">ASSETFLOW</p>
+            <p id="qr-modal-barcode" class="text-xs font-mono font-bold text-slate-900 break-all leading-tight"></p>
+            <p id="qr-modal-type" class="text-[11px] font-semibold text-slate-700 leading-tight line-clamp-2"></p>
+            <p id="qr-modal-branch" class="text-[10px] font-medium text-slate-500"></p>
+          </div>
+        </div>
+        <div class="flex w-full gap-2">
+          <button type="button" id="btn-print-qr" class="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+            สั่งพิมพ์สติ๊กเกอร์
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4-LAYER APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+       * LAYER 1: STATE & STORAGE
+       * ===================================================================== */
+      const STORAGE_KEY = 'asset_manager_lcb_v2';
+      const DEFAULT_IMAGE = 'https://placehold.co/240x240/eef2ff/4f46e5?text=Asset';
+
+      const SEED_ASSETS = [
+        {
+          id: 'ast-seed-1',
+          barcode: 'GFLCB1-2027-PC001',
+          type: 'Computer',
+          branch: 'LCB 1',
+          status: 'พร้อมใช้งาน',
+          owner: 'คุณสมชาย ใจดี',
+          date: '2026-12-10',
+          note: 'Core i5 / RAM 16GB / พร้อมจอ Dell 24 นิ้ว (คอมพิวเตอร์พร้อมจอชุดเดียวกัน)',
+          image: ''
+        },
+        {
+          id: 'ast-seed-2',
+          barcode: 'GFLCB1-2027-DM001',
+          type: 'Dot Matrix Printer (LQ-310)',
+          branch: 'LCB 1',
+          status: 'กำลังซ่อม',
+          owner: 'ฝ่ายเอกสาร LCB 1',
+          date: '2026-12-05',
+          note: 'Epson LQ-310 สำหรับพิมพ์ใบกำกับภาษีต่อเนื่อง',
+          image: ''
+        },
+        {
+          id: 'ast-seed-3',
+          barcode: 'GFLCB2-2027-LP001',
+          type: 'Laser Printer',
+          branch: 'LCB 2',
+          status: 'พร้อมใช้งาน',
+          owner: 'ฝ่ายธุรการ LCB 2',
+          date: '2026-12-12',
+          note: 'Laser Printer ขาว-ดำ IP 192.168.1.45',
+          image: ''
+        },
+        {
+          id: 'ast-seed-4',
+          barcode: 'GFLCB3-2027-IJ001',
+          type: 'Inkjet Printer',
+          branch: 'LCB 3',
+          status: 'พร้อมใช้งาน',
+          owner: 'คุณณัฐธิดา รักงาน',
+          date: '2026-12-15',
+          note: 'Inkjet Printer สี แบบแทงค์ ประจำห้องธุรการ',
+          image: ''
+        }
+      ];
+
+      const SEED_REPAIRS = [
+        {
+          id: 'rep-seed-1',
+          assetId: 'ast-seed-2',
+          barcode: 'GFLCB1-2027-DM001',
+          assetType: 'Dot Matrix Printer (LQ-310)',
+          branch: 'LCB 1',
+          reporter: 'คุณปิยะนุช สายใจ',
+          issue: 'หัวเข็มพิมพ์ขาดเส้นและผ้าหมึกติด',
+          status: 'กำลังซ่อม',
+          createdAt: '2026-12-18'
+        }
+      ];
+
+      const state = {
+        assets: [],
+        repairs: [],
+        activeTab: 'add',
+        editingAssetId: null,
+        pendingImageData: '',
+        filters: {
+          search: '',
+          branch: '',
+          type: '',
+          status: ''
+        }
+      };
+
+      function loadStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            state.assets = SEED_ASSETS.map(a => ({ ...a }));
+            state.repairs = SEED_REPAIRS.map(r => ({ ...r }));
+            saveStorage();
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          state.assets = Array.isArray(parsed.assets) ? parsed.assets : SEED_ASSETS.map(a => ({ ...a }));
+          state.repairs = Array.isArray(parsed.repairs) ? parsed.repairs : SEED_REPAIRS.map(r => ({ ...r }));
+        } catch (err) {
+          state.assets = SEED_ASSETS.map(a => ({ ...a }));
+          state.repairs = SEED_REPAIRS.map(r => ({ ...r }));
+          saveStorage();
+        }
+      }
+
+      function saveStorage() {
+        try {
+          const payload = JSON.stringify({
+            assets: state.assets,
+            repairs: state.repairs
+          });
+          localStorage.setItem(STORAGE_KEY, payload);
+        } catch (err) {
+          showToast('ไม่สามารถบันทึกข้อมูลได้ (พื้นที่จัดเก็บอาจเต็ม)', 'error');
+        }
+      }
+
+      /* =====================================================================
+       * LAYER 2: PURE BARCODE GENERATOR (NO DOM ACCESS)
+       * ===================================================================== */
+      function generateNextBarcode(branch, type, existingAssets) {
+        const branchMap = {
+          'LCB 1': 'GFLCB1',
+          'LCB 2': 'GFLCB2',
+          'LCB 3': 'GFLCB3',
+          'LCB 4': 'GFLCB4',
+          'LCB 5': 'GFLCB5'
+        };
+        const typeMap = {
+          'Computer': 'PC',
+          'Notebook': 'NB',
+          'Monitor': 'MN',
+          'Router': 'RT',
+          'Dot Matrix Printer (LQ-310)': 'DM',
+          'Laser Printer': 'LP',
+          'Inkjet Printer': 'IJ',
+          'QR Printer': 'QP'
+        };
+        const branchCode = branchMap[branch] || 'GFLCB1';
+        const typeCode = typeMap[type] || 'PC';
+        const prefix = `${branchCode}-2027-${typeCode}`;
+
+        let maxSeq = 0;
+        const list = Array.isArray(existingAssets) ? existingAssets : [];
+        for (let i = 0; i < list.length; i++) {
+          const code = String((list[i] && list[i].barcode) || '').toUpperCase();
+          if (code.startsWith(prefix)) {
+            const tail = code.slice(prefix.length).replace(/\D/g, '');
+            const num = parseInt(tail, 10);
+            if (!Number.isNaN(num) && num > maxSeq) {
+              maxSeq = num;
+            }
+          }
+        }
+        return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+      }
+
+      /* =====================================================================
+       * HELPERS
+       * ===================================================================== */
+      function getTodayISO() {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function statusBadgeClass(status) {
+        if (status === 'พร้อมใช้งาน') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (status === 'กำลังซ่อม') return 'bg-amber-50 text-amber-800 border-amber-200';
+        if (status === 'จำหน่ายออก') return 'bg-slate-100 text-slate-600 border-slate-200';
+        if (status === 'ซ่อมเสร็จสิ้น') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        return 'bg-rose-50 text-rose-700 border-rose-200';
+      }
+
+      function showToast(message, type) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        const color =
+          type === 'error'
+            ? 'bg-rose-600 text-white'
+            : type === 'warning'
+              ? 'bg-amber-500 text-white'
+              : 'bg-slate-900 text-white';
+        el.className = `${color} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium transition-opacity duration-300 pointer-events-auto`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      function getFilteredAssets() {
+        const q = state.filters.search.trim().toLowerCase();
+        return state.assets.filter(item => {
+          if (state.filters.branch && item.branch !== state.filters.branch) return false;
+          if (state.filters.type && item.type !== state.filters.type) return false;
+          if (state.filters.status && item.status !== state.filters.status) return false;
+          if (q) {
+            const hay = `${item.barcode} ${item.type} ${item.branch} ${item.owner} ${item.note || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      /* =====================================================================
+       * LAYER 3: SINGLE RENDER ENTRY POINT
+       * ===================================================================== */
+      function renderAll() {
+        // 1. Tabs & Badges
+        const openRepairsCount = state.repairs.filter(r => r.status !== 'ซ่อมเสร็จสิ้น').length;
+
+        const badgeListDesktop = document.getElementById('badge-list-desktop');
+        const badgeListMobile = document.getElementById('badge-list-mobile');
+        const badgeRepairDesktop = document.getElementById('badge-repair-desktop');
+        const badgeRepairMobile = document.getElementById('badge-repair-mobile');
+
+        if (badgeListDesktop) badgeListDesktop.textContent = String(state.assets.length);
+        if (badgeListMobile) badgeListMobile.textContent = String(state.assets.length);
+        if (badgeRepairDesktop) badgeRepairDesktop.textContent = String(openRepairsCount);
+        if (badgeRepairMobile) badgeRepairMobile.textContent = String(openRepairsCount);
+
+        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+          const isActive = btn.dataset.tab === state.activeTab;
+          const isMobileBtn = btn.closest('nav[aria-label="เมนูมือถือ"]') !== null;
+          if (isMobileBtn) {
+            btn.classList.toggle('text-indigo-600', isActive);
+            btn.classList.toggle('bg-indigo-50', isActive);
+            btn.classList.toggle('text-slate-500', !isActive);
+          } else {
+            btn.classList.toggle('bg-white', isActive);
+            btn.classList.toggle('text-indigo-700', isActive);
+            btn.classList.toggle('shadow-sm', isActive);
+            btn.classList.toggle('text-slate-600', !isActive);
+          }
+        });
+
+        document.getElementById('tab-add')?.classList.toggle('hidden', state.activeTab !== 'add');
+        document.getElementById('tab-list')?.classList.toggle('hidden', state.activeTab !== 'list');
+        document.getElementById('tab-repair')?.classList.toggle('hidden', state.activeTab !== 'repair');
+
+        // 2. Form barcode & PC-set hint
+        const typeEl = document.getElementById('asset-type');
+        const branchEl = document.getElementById('asset-branch');
+        const barcodeEl = document.getElementById('asset-barcode');
+        const hintEl = document.getElementById('pc-set-hint');
+        const headingEl = document.getElementById('form-heading');
+        const editBadgeEl = document.getElementById('editing-badge');
+        const saveBtnEl = document.getElementById('btn-save-asset');
+
+        if (typeEl && hintEl) {
+          hintEl.classList.toggle('hidden', typeEl.value !== 'Computer');
+        }
+        if (headingEl && editBadgeEl && saveBtnEl) {
+          if (state.editingAssetId) {
+            headingEl.textContent = 'แก้ไขข้อมูลทรัพย์สิน';
+            editBadgeEl.classList.remove('hidden');
+            saveBtnEl.textContent = 'อัปเดตข้อมูล';
+          } else {
+            headingEl.textContent = 'เพิ่มทรัพย์สินใหม่';
+            editBadgeEl.classList.add('hidden');
+            saveBtnEl.textContent = 'บันทึกทรัพย์สิน';
+            if (branchEl && typeEl && barcodeEl && !barcodeEl.dataset.manualOverride) {
+              barcodeEl.value = generateNextBarcode(branchEl.value, typeEl.value, state.assets);
+            }
+          }
+        }
+
+        // 3. Asset List (Desktop Table & Mobile Cards)
+        const filtered = getFilteredAssets();
+        const summaryEl = document.getElementById('list-summary-text');
+        const tableBody = document.getElementById('asset-table-body');
+        const cardsContainer = document.getElementById('asset-cards-container');
+        const emptyState = document.getElementById('asset-empty-state');
+
+        if (summaryEl) {
+          summaryEl.textContent = `แสดง ${filtered.length} จากทั้งหมด ${state.assets.length} รายการ`;
+        }
+        if (emptyState) {
+          emptyState.classList.toggle('hidden', filtered.length > 0);
+        }
+
+        if (tableBody) {
+          tableBody.innerHTML = filtered.map(item => {
+            const imgSrc = item.image || DEFAULT_IMAGE;
+            return `
+              <tr class="hover:bg-slate-50/80 transition">
+                <td class="py-3 px-4">
+                  <div class="flex items-center gap-3">
+                    <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.type)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 bg-slate-50 shrink-0" />
+                    <div class="min-w-0">
+                      <div class="font-semibold text-slate-900">${escapeHtml(item.type)}</div>
+                      <div class="text-xs font-mono text-indigo-600">${escapeHtml(item.barcode)}</div>
+                      ${item.note ? `<div class="text-xs text-slate-500 truncate max-w-[260px]">${escapeHtml(item.note)}</div>` : ''}
+                    </div>
+                  </div>
+                </td>
+                <td class="py-3 px-4 font-medium text-slate-700">${escapeHtml(item.branch)}</td>
+                <td class="py-3 px-4 text-slate-700">
+                  <div>${escapeHtml(item.owner)}</div>
+                  <div class="text-xs text-slate-400">${escapeHtml(item.date || '')}</div>
+                </td>
+                <td class="py-3 px-4">
+                  <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold border ${statusBadgeClass(item.status)}">${escapeHtml(item.status)}</span>
+                </td>
+                <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+                  <button type="button" data-action="print-qr" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">พิมพ์ QR</button>
+                  <button type="button" data-action="edit-asset" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition">แก้ไข</button>
+                  <button type="button" data-action="repair-asset" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 transition">แจ้งซ่อม</button>
+                  <button type="button" data-action="delete-asset" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition">ลบ</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        if (cardsContainer) {
+          cardsContainer.innerHTML = filtered.map(item => {
+            const imgSrc = item.image || DEFAULT_IMAGE;
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+                <div class="flex items-start gap-3">
+                  <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.type)}" class="w-16 h-16 rounded-xl object-cover border border-slate-200 bg-slate-50 shrink-0" />
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 class="font-bold text-slate-900 text-sm">${escapeHtml(item.type)}</h3>
+                        <p class="text-xs font-mono text-indigo-600">${escapeHtml(item.barcode)}</p>
+                      </div>
+                      <span class="shrink-0 inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadgeClass(item.status)}">${escapeHtml(item.status)}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 mt-1">${escapeHtml(item.branch)} · ${escapeHtml(item.owner)}</p>
+                    ${item.note ? `<p class="text-xs text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(item.note)}</p>` : ''}
+                  </div>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5 pt-2 border-t border-slate-100">
+                  <button type="button" data-action="print-qr" data-id="${escapeHtml(item.id)}" class="py-1.5 rounded-xl text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">พิมพ์ QR</button>
+                  <button type="button" data-action="edit-asset" data-id="${escapeHtml(item.id)}" class="py-1.5 rounded-xl text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition">แก้ไข</button>
+                  <button type="button" data-action="repair-asset" data-id="${escapeHtml(item.id)}" class="py-1.5 rounded-xl text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 transition">แจ้งซ่อม</button>
+                  <button type="button" data-action="delete-asset" data-id="${escapeHtml(item.id)}" class="py-1.5 rounded-xl text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition">ลบ</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // 4. Repair Dropdown & Repair Tickets
+        const repairSelect = document.getElementById('repair-asset-id');
+        if (repairSelect) {
+          const prevVal = repairSelect.value;
+          repairSelect.innerHTML = state.assets.map(a =>
+            `<option value="${escapeHtml(a.id)}">${escapeHtml(a.barcode)} — ${escapeHtml(a.type)} (${escapeHtml(a.branch)})</option>`
+          ).join('');
+          if (prevVal && state.assets.some(a => a.id === prevVal)) {
+            repairSelect.value = prevVal;
+          }
+        }
+
+        const repairList = document.getElementById('repair-list-container');
+        const repairEmpty = document.getElementById('repair-empty-state');
+        const repairSummary = document.getElementById('repair-summary-text');
+
+        if (repairSummary) {
+          repairSummary.textContent = `${state.repairs.length} รายการ (ค้างดำเนินการ ${openRepairsCount})`;
+        }
+        if (repairEmpty) {
+          repairEmpty.classList.toggle('hidden', state.repairs.length > 0);
+        }
+        if (repairList) {
+          repairList.innerHTML = state.repairs.map(r => `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-mono font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">${escapeHtml(r.barcode)}</span>
+                  <span class="text-sm font-bold text-slate-900">${escapeHtml(r.assetType)} · ${escapeHtml(r.branch)}</span>
+                  <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadgeClass(r.status)}">${escapeHtml(r.status)}</span>
+                </div>
+                <p class="text-sm text-slate-700">${escapeHtml(r.issue)}</p>
+                <p class="text-xs text-slate-400">ผู้แจ้ง: ${escapeHtml(r.reporter)} · วันที่: ${escapeHtml(r.createdAt)}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <select data-action="change-repair-status" data-id="${escapeHtml(r.id)}"
+                  class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                  <option value="รอดำเนินการ" ${r.status === 'รอดำเนินการ' ? 'selected' : ''}>รอดำเนินการ</option>
+                  <option value="กำลังซ่อม" ${r.status === 'กำลังซ่อม' ? 'selected' : ''}>กำลังซ่อม</option>
+                  <option value="ซ่อมเสร็จสิ้น" ${r.status === 'ซ่อมเสร็จสิ้น' ? 'selected' : ''}>ซ่อมเสร็จสิ้น</option>
+                </select>
+                <button type="button" data-action="delete-repair" data-id="${escapeHtml(r.id)}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 transition">ลบ</button>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      /* =====================================================================
+       * ACTIONS & SCANNER
+       * ===================================================================== */
+      function switchTab(tabName) {
+        if (!['add', 'list', 'repair'].includes(tabName)) return;
+        state.activeTab = tabName;
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      window.switchTab = switchTab;
+
+      function resetAssetForm() {
+        const form = document.getElementById('asset-form');
+        if (form) form.reset();
+        state.editingAssetId = null;
+        state.pendingImageData = '';
+
+        const dateEl = document.getElementById('asset-date');
+        const barcodeEl = document.getElementById('asset-barcode');
+        const previewEl = document.getElementById('asset-image-preview');
+        const clearImgBtn = document.getElementById('btn-clear-image');
+        const imgStatus = document.getElementById('asset-image-status');
+
+        if (dateEl) dateEl.value = getTodayISO();
+        if (barcodeEl) delete barcodeEl.dataset.manualOverride;
+        if (previewEl) previewEl.src = DEFAULT_IMAGE;
+        if (clearImgBtn) clearImgBtn.classList.add('hidden');
+        if (imgStatus) imgStatus.textContent = 'รองรับ JPG/PNG ย่อขนาดอัตโนมัติสูงสุด 800px เพื่อประหยัดพื้นที่';
+
+        renderAll();
+      }
+
+      function compressImageFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('อ่านไฟล์ไม่สำเร็จ'));
+          reader.onload = ev => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('โหลดรูปภาพไม่สำเร็จ'));
+            img.onload = () => {
+              const maxSide = 800;
+              let { width, height } = img;
+              if (width > maxSide || height > maxSide) {
+                if (width >= height) {
+                  height = Math.round((height * maxSide) / width);
+                  width = maxSide;
+                } else {
+                  width = Math.round((width * maxSide) / height);
+                  height = maxSide;
+                }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, width, height);
+              resolve(canvas.toDataURL('image/jpeg', 0.78));
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportCSV() {
+        const headers = ['Barcode', 'Type', 'Branch', 'Status', 'Owner', 'Date', 'Note'];
+        const rows = state.assets.map(a =>
+          [a.barcode, a.type, a.branch, a.status, a.owner, a.date, a.note || '']
+            .map(v => `"${String(v).replace(/"/g, '""')}"`)
+            .join(',')
+        );
+        const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        downloadFile(csv, `assets-lcb-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+        showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว');
+      }
+
+      function exportJSON() {
+        const data = JSON.stringify({ assets: state.assets, repairs: state.repairs }, null, 2);
+        downloadFile(data, `asset-backup-${getTodayISO()}.json`, 'application/json');
+        showToast('สำรองข้อมูล JSON เรียบร้อยแล้ว');
+      }
+
+      function openQrModal(item) {
+        if (!item) return;
+        const qrImg = document.getElementById('qr-modal-img');
+        const qrBarcode = document.getElementById('qr-modal-barcode');
+        const qrType = document.getElementById('qr-modal-type');
+        const qrBranch = document.getElementById('qr-modal-branch');
+        if (qrImg) {
+          qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(item.barcode)}`;
+        }
+        if (qrBarcode) qrBarcode.textContent = item.barcode;
+        if (qrType) qrType.textContent = item.type;
+        if (qrBranch) qrBranch.textContent = `สาขา: ${item.branch}`;
+        document.getElementById('qr-modal')?.classList.remove('hidden');
+      }
+
+      function closeQrModal() {
+        document.getElementById('qr-modal')?.classList.add('hidden');
+      }
+
+      let scannerStream = null;
+      let scannerTimer = null;
+      let scannerTarget = 'asset';
+
+      function stopScanner() {
+        if (scannerTimer) {
+          clearInterval(scannerTimer);
+          scannerTimer = null;
+        }
+        if (scannerStream) {
+          scannerStream.getTracks().forEach(t => t.stop());
+          scannerStream = null;
+        }
+        const video = document.getElementById('scanner-video');
+        if (video) video.srcObject = null;
+      }
+
+      function applyScannedCode(code) {
+        const clean = String(code || '').trim();
+        if (!clean) return;
+        closeScanner();
+
+        if (scannerTarget === 'repair') {
+          const matched = state.assets.find(a => a.barcode.toUpperCase() === clean.toUpperCase());
+          if (!matched) {
+            showToast(`ไม่พบทรัพย์สินรหัส ${clean} ในระบบ`, 'warning');
+            return;
+          }
+          const repairSelect = document.getElementById('repair-asset-id');
+          if (repairSelect) repairSelect.value = matched.id;
+          showToast(`เลือก ${matched.barcode} (${matched.type}) แล้ว`);
+          return;
+        }
+
+        const barcodeEl = document.getElementById('asset-barcode');
+        if (barcodeEl) {
+          barcodeEl.value = clean;
+          barcodeEl.dataset.manualOverride = '1';
+        }
+        showToast(`ใช้รหัสบาร์โค้ด: ${clean}`);
+      }
+
+      async function openScanner(target = 'asset') {
+        scannerTarget = target;
+        const modal = document.getElementById('scanner-modal');
+        const msgEl = document.getElementById('scanner-camera-msg');
+        const video = document.getElementById('scanner-video');
+        const manualEl = document.getElementById('scanner-manual-input');
+        if (manualEl) manualEl.value = '';
+        if (modal) modal.classList.remove('hidden');
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          if (msgEl) msgEl.textContent = 'อุปกรณ์นี้ไม่รองรับกล้อง สามารถพิมพ์รหัสหรือกดจำลองด้านล่างได้';
+          return;
+        }
+        try {
+          scannerStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+          if (video) {
+            video.srcObject = scannerStream;
+            await video.play();
+          }
+          if ('BarcodeDetector' in window) {
+            const detector = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13'] });
+            if (msgEl) msgEl.textContent = 'เล็งกล้องไปที่บาร์โค้ดหรือ QR Code';
+            scannerTimer = setInterval(async () => {
+              if (!video || video.readyState < 2) return;
+              try {
+                const codes = await detector.detect(video);
+                if (codes && codes.length > 0 && codes[0].rawValue) {
+                  applyScannedCode(codes[0].rawValue);
+                }
+              } catch (_) {}
+            }, 350);
+          } else if (msgEl) {
+            msgEl.textContent = 'เปิดกล้องแล้ว (เบราว์เซอร์ไม่รองรับตรวจจับอัตโนมัติ ให้พิมพ์รหัสหรือกดจำลอง)';
+          }
+        } catch (err) {
+          if (msgEl) msgEl.textContent = 'ไม่สามารถเข้าถึงกล้องได้ กรุณาพิมพ์รหัสหรือกดจำลองการสแกน';
+        }
+      }
+
+      function closeScanner() {
+        stopScanner();
+        document.getElementById('scanner-modal')?.classList.add('hidden');
+      }
+
+      /* =====================================================================
+       * LAYER 4: EVENT BINDING ON DOMContentLoaded
+       * ===================================================================== */
+      document.addEventListener('DOMContentLoaded', () => {
+        loadStorage();
+
+        // Default date today
+        const dateEl = document.getElementById('asset-date');
+        if (dateEl) dateEl.value = getTodayISO();
+
+        // Bind navigation tabs (desktop & mobile)
+        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            switchTab(btn.dataset.tab);
+          });
+        });
+
+        // Asset type / branch change -> update barcode & PC hint
+        const typeEl = document.getElementById('asset-type');
+        const branchEl = document.getElementById('asset-branch');
+        const barcodeEl = document.getElementById('asset-barcode');
+
+        typeEl?.addEventListener('change', () => {
+          if (barcodeEl && !state.editingAssetId) delete barcodeEl.dataset.manualOverride;
+          renderAll();
+        });
+        branchEl?.addEventListener('change', () => {
+          if (barcodeEl && !state.editingAssetId) delete barcodeEl.dataset.manualOverride;
+          renderAll();
+        });
+        barcodeEl?.addEventListener('input', () => {
+          barcodeEl.dataset.manualOverride = '1';
+        });
+
+        // Image upload with Canvas compression
+        const imageInput = document.getElementById('asset-image-input');
+        const imagePreview = document.getElementById('asset-image-preview');
+        const clearImageBtn = document.getElementById('btn-clear-image');
+        const imageStatus = document.getElementById('asset-image-status');
+
+        imageInput?.addEventListener('change', async () => {
+          const file = imageInput.files && imageInput.files[0];
+          if (!file) return;
+          try {
+            const compressed = await compressImageFile(file);
+            state.pendingImageData = compressed;
+            if (imagePreview) imagePreview.src = compressed;
+            if (clearImageBtn) clearImageBtn.classList.remove('hidden');
+            if (imageStatus) imageStatus.textContent = `บีบอัดรูปแล้ว (${file.name})`;
+          } catch (err) {
+            showToast('ไม่สามารถประมวลผลรูปภาพได้', 'error');
+          }
+        });
+
+        clearImageBtn?.addEventListener('click', () => {
+          state.pendingImageData = '';
+          if (imageInput) imageInput.value = '';
+          if (imagePreview) imagePreview.src = DEFAULT_IMAGE;
+          clearImageBtn.classList.add('hidden');
+          if (imageStatus) imageStatus.textContent = 'รองรับ JPG/PNG ย่อขนาดอัตโนมัติสูงสุด 800px เพื่อประหยัดพื้นที่';
+        });
+
+        // Asset form submit
+        document.getElementById('asset-form')?.addEventListener('submit', e => {
+          e.preventDefault();
+          const type = document.getElementById('asset-type').value;
+          const barcode = document.getElementById('asset-barcode').value.trim();
+          const branch = document.getElementById('asset-branch').value;
+          const status = document.getElementById('asset-status').value;
+          const owner = document.getElementById('asset-owner').value.trim();
+          const date = document.getElementById('asset-date').value || getTodayISO();
+          const note = document.getElementById('asset-note').value.trim();
+
+          if (!barcode || !owner) {
+            showToast('กรุณากรอกรหัสบาร์โค้ดและผู้รับผิดชอบให้ครบถ้วน', 'warning');
+            return;
+          }
+
+          if (state.editingAssetId) {
+            const idx = state.assets.findIndex(a => a.id === state.editingAssetId);
+            if (idx !== -1) {
+              state.assets[idx] = {
+                ...state.assets[idx],
+                barcode,
+                type,
+                branch,
+                status,
+                owner,
+                date,
+                note,
+                image: state.pendingImageData
+              };
+              saveStorage();
+              showToast('อัปเดตข้อมูลทรัพย์สินเรียบร้อยแล้ว');
+            }
+          } else {
+            const dup = state.assets.some(a => a.barcode.toUpperCase() === barcode.toUpperCase());
+            if (dup) {
+              showToast('รหัสบาร์โค้ดนี้มีอยู่แล้ว กรุณาเปลี่ยนรหัสใหม่', 'warning');
+              return;
+            }
+            state.assets.unshift({
+              id: `ast-${Date.now()}`,
+              barcode,
+              type,
+              branch,
+              status,
+              owner,
+              date,
+              note,
+              image: state.pendingImageData
+            });
+            saveStorage();
+            showToast('บันทึกทรัพย์สินใหม่เรียบร้อยแล้ว');
+          }
+
+          resetAssetForm();
+        });
+
+        // Reset form button
+        document.getElementById('btn-reset-form')?.addEventListener('click', resetAssetForm);
+
+        // Quick go-add button in list tab
+        document.getElementById('btn-go-add')?.addEventListener('click', () => {
+          resetAssetForm();
+          switchTab('add');
+        });
+
+        // Filters
+        document.getElementById('filter-search')?.addEventListener('input', e => {
+          state.filters.search = e.target.value;
+          renderAll();
+        });
+        document.getElementById('filter-branch')?.addEventListener('change', e => {
+          state.filters.branch = e.target.value;
+          renderAll();
+        });
+        document.getElementById('filter-type')?.addEventListener('change', e => {
+          state.filters.type = e.target.value;
+          renderAll();
+        });
+        document.getElementById('filter-status')?.addEventListener('change', e => {
+          state.filters.status = e.target.value;
+          renderAll();
+        });
+
+        // Export & Import buttons
+        document.getElementById('btn-export-csv')?.addEventListener('click', exportCSV);
+        document.getElementById('btn-export-json')?.addEventListener('click', exportJSON);
+        document.getElementById('input-import-json')?.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            try {
+              const parsed = JSON.parse(ev.target.result);
+              if (Array.isArray(parsed.assets)) state.assets = parsed.assets;
+              if (Array.isArray(parsed.repairs)) state.repairs = parsed.repairs;
+              saveStorage();
+              renderAll();
+              showToast('นำเข้าข้อมูล JSON เรียบร้อยแล้ว');
+            } catch (err) {
+              showToast('ไฟล์ JSON ไม่ถูกต้อง', 'error');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        // Delegated actions for asset list & repair list
+        document.body.addEventListener('click', e => {
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const id = btn.dataset.id;
+
+          if (action === 'print-qr') {
+            const item = state.assets.find(a => a.id === id);
+            openQrModal(item);
+          } else if (action === 'edit-asset') {
+            const item = state.assets.find(a => a.id === id);
+            if (!item) return;
+            state.editingAssetId = item.id;
+            state.pendingImageData = item.image || '';
+            document.getElementById('asset-type').value = item.type;
+            document.getElementById('asset-branch').value = item.branch;
+            document.getElementById('asset-barcode').value = item.barcode;
+            document.getElementById('asset-barcode').dataset.manualOverride = '1';
+            document.getElementById('asset-status').value = item.status;
+            document.getElementById('asset-owner').value = item.owner;
+            document.getElementById('asset-date').value = item.date || getTodayISO();
+            document.getElementById('asset-note').value = item.note || '';
+            const previewEl = document.getElementById('asset-image-preview');
+            const clearImgBtn = document.getElementById('btn-clear-image');
+            if (previewEl) previewEl.src = item.image || DEFAULT_IMAGE;
+            if (clearImgBtn) clearImgBtn.classList.toggle('hidden', !item.image);
+            switchTab('add');
+          } else if (action === 'repair-asset') {
+            const item = state.assets.find(a => a.id === id);
+            if (!item) return;
+            switchTab('repair');
+            const repairSelect = document.getElementById('repair-asset-id');
+            if (repairSelect) repairSelect.value = item.id;
+          } else if (action === 'delete-asset') {
+            state.assets = state.assets.filter(a => a.id !== id);
+            state.repairs = state.repairs.filter(r => r.assetId !== id);
+            saveStorage();
+            renderAll();
+            showToast('ลบรายการทรัพย์สินแล้ว');
+          } else if (action === 'delete-repair') {
+            state.repairs = state.repairs.filter(r => r.id !== id);
+            saveStorage();
+            renderAll();
+            showToast('ลบรายการแจ้งซ่อมแล้ว');
+          }
+        });
+
+        // Delegated repair status change
+        document.body.addEventListener('change', e => {
+          const sel = e.target.closest('[data-action="change-repair-status"]');
+          if (!sel) return;
+          const id = sel.dataset.id;
+          const ticket = state.repairs.find(r => r.id === id);
+          if (!ticket) return;
+          ticket.status = sel.value;
+
+          const asset = state.assets.find(a => a.id === ticket.assetId);
+          if (asset) {
+            asset.status = sel.value === 'ซ่อมเสร็จสิ้น' ? 'พร้อมใช้งาน' : 'กำลังซ่อม';
+          }
+          saveStorage();
+          renderAll();
+          showToast('อัปเดตสถานะงานซ่อมแล้ว');
+        });
+
+        // Repair form submit
+        document.getElementById('repair-form')?.addEventListener('submit', e => {
+          e.preventDefault();
+          const assetId = document.getElementById('repair-asset-id').value;
+          const reporter = document.getElementById('repair-reporter').value.trim();
+          const issue = document.getElementById('repair-issue').value.trim();
+          const asset = state.assets.find(a => a.id === assetId);
+
+          if (!asset || !reporter || !issue) {
+            showToast('กรุณาเลือกทรัพย์สิน กรอกผู้แจ้ง และอาการเสียให้ครบถ้วน', 'warning');
+            return;
+          }
+
+          state.repairs.unshift({
+            id: `rep-${Date.now()}`,
+            assetId: asset.id,
+            barcode: asset.barcode,
+            assetType: asset.type,
+            branch: asset.branch,
+            reporter,
+            issue,
+            status: 'รอดำเนินการ',
+            createdAt: getTodayISO()
+          });
+          asset.status = 'กำลังซ่อม';
+          saveStorage();
+          e.target.reset();
+          renderAll();
+          showToast('ส่งใบแจ้งซ่อมเรียบร้อยแล้ว');
+        });
+
+        // Scanner modal bindings
+        document.getElementById('btn-open-scanner')?.addEventListener('click', () => openScanner('asset'));
+        document.getElementById('btn-scan-repair')?.addEventListener('click', () => openScanner('repair'));
+        document.getElementById('btn-close-scanner')?.addEventListener('click', closeScanner);
+        document.getElementById('scanner-modal')?.addEventListener('click', e => {
+          if (e.target.id === 'scanner-modal') closeScanner();
+        });
+        document.getElementById('btn-apply-manual-code')?.addEventListener('click', () => {
+          const val = document.getElementById('scanner-manual-input')?.value;
+          applyScannedCode(val);
+        });
+        document.getElementById('btn-simulate-scan')?.addEventListener('click', () => {
+          if (scannerTarget === 'repair' && state.assets.length > 0) {
+            const pick = state.assets[Math.floor(Math.random() * state.assets.length)];
+            applyScannedCode(pick.barcode);
+            return;
+          }
+          const branch = document.getElementById('asset-branch')?.value || 'LCB 1';
+          const type = document.getElementById('asset-type')?.value || 'Computer';
+          applyScannedCode(generateNextBarcode(branch, type, state.assets));
+        });
+
+        // QR Print modal bindings
+        document.getElementById('btn-close-qr')?.addEventListener('click', closeQrModal);
+        document.getElementById('qr-modal')?.addEventListener('click', e => {
+          if (e.target.id === 'qr-modal') closeQrModal();
+        });
+        document.getElementById('btn-print-qr')?.addEventListener('click', () => {
+          window.print();
+        });
+
+        // Initial render
+        renderAll();
+      });
+    })();
+  </script>
+</body>
+</html>
